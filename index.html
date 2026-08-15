@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>勤怠管理アプリ</title>
+
+<style>
+
+body{
+    font-family:sans-serif;
+    max-width:1000px;
+    margin:30px auto;
+    text-align:center;
+}
+
+button{
+    padding:10px 20px;
+    margin:5px;
+    font-size:16px;
+    cursor:pointer;
+}
+
+input{
+    padding:8px;
+    font-size:16px;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:20px;
+}
+
+th,td{
+    border:1px solid #ccc;
+    padding:10px;
+}
+
+th{
+    background:#f0f0f0;
+}
+
+#status{
+    font-size:18px;
+    font-weight:bold;
+}
+
+#timer{
+    font-size:20px;
+    color:blue;
+    font-weight:bold;
+}
+
+#idDisplay{
+    font-size:18px;
+    font-weight:bold;
+    color:green;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>勤怠管理アプリ</h1>
+
+<div>
+    <label for="employeeId">社員ID：</label>
+
+    <input
+        type="text"
+        id="employeeId"
+        name="employeeId"
+        placeholder="社員IDを入力">
+
+    <button type="button" onclick="saveId()">
+        保存
+    </button>
+
+    <button type="button" onclick="deleteId()">
+        ID削除
+    </button>
+</div>
+
+<p id="idDisplay">
+    社員ID: 未登録
+</p>
+
+<button onclick="clockIn()">
+    出勤
+</button>
+
+<button onclick="clockOut()">
+    退勤
+</button>
+
+<button onclick="clearHistory()">
+    履歴全削除
+</button>
+
+<p id="status">
+    未出勤
+</p>
+
+<p id="timer">
+    経過時間: 0時間0分0秒
+</p>
+
+<h2 id="totalHours">
+    総勤務時間: 0時間0分
+</h2>
+
+<table>
+    <thead>
+        <tr>
+            <th>社員ID</th>
+            <th>日付</th>
+            <th>出勤</th>
+            <th>退勤</th>
+            <th>休憩</th>
+            <th>勤務時間</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+
+    <tbody id="history">
+    </tbody>
+
+</table>
+
+<script>
+
+let timerInterval;
+
+function saveId(){
+
+    const id =
+        document.getElementById("employeeId")
+        .value
+        .trim();
+
+    if(!id){
+        alert("社員IDを入力してください");
+        return;
+    }
+
+    localStorage.setItem(
+        "employeeId",
+        id
+    );
+
+    loadId();
+
+    alert("社員IDを保存しました");
+}
+
+function deleteId(){
+
+    if(localStorage.getItem("startTime")){
+        alert("出勤中は社員IDを削除できません");
+        return;
+    }
+
+    if(!confirm("社員IDを削除しますか？")){
+        return;
+    }
+
+    localStorage.removeItem("employeeId");
+
+    document.getElementById("employeeId").value = "";
+
+    document.getElementById("idDisplay").textContent =
+        "社員ID: 未登録";
+
+    alert("社員IDを削除しました");
+}
+
+function loadId(){
+
+    const id = localStorage.getItem("employeeId");
+
+    if(id){
+
+        document.getElementById("idDisplay").textContent =
+            "社員ID: " + id;
+
+        document.getElementById("employeeId").value = id;
+
+    }else{
+
+        document.getElementById("idDisplay").textContent =
+            "社員ID: 未登録";
+
+        document.getElementById("employeeId").value = "";
+    }
+}
+
+function startTimer(){
+
+    clearInterval(timerInterval);
+
+    timerInterval = setInterval(() => {
+
+        const savedStart =
+            localStorage.getItem("startTime");
+
+        if(!savedStart){
+            return;
+        }
+
+        const start =
+            new Date(savedStart);
+
+        const now =
+            new Date();
+
+        const diff =
+            Math.floor((now - start) / 1000);
+
+        const hours =
+            Math.floor(diff / 3600);
+
+        const minutes =
+            Math.floor((diff % 3600) / 60);
+
+        const seconds =
+            diff % 60;
+
+        document.getElementById("timer").textContent =
+            `経過時間: ${hours}時間${minutes}分${seconds}秒`;
+
+    }, 1000);
+}
+
+function clockIn(){
+
+    if(!localStorage.getItem("employeeId")){
+        alert("先に社員IDを登録してください");
+        return;
+    }
+
+    if(localStorage.getItem("startTime")){
+        alert("すでに出勤中です");
+        return;
+    }
+
+    const now =
+        new Date();
+
+    localStorage.setItem(
+        "startTime",
+        now.toISOString()
+    );
+
+    document.getElementById("status").textContent =
+        "出勤中 : " + now.toLocaleTimeString();
+
+    startTimer();
+}
+
+function clockOut(){
+
+    const savedStart =
+        localStorage.getItem("startTime");
+
+    if(!savedStart){
+        alert("先に出勤してください");
+        return;
+    }
+
+    const start =
+        new Date(savedStart);
+
+    const end =
+        new Date();
+
+    let workMinutes =
+        Math.floor((end - start) / 1000 / 60);
+
+    let breakMinutes = 0;
+
+    if(workMinutes > 480){
+        breakMinutes = 60;
+        workMinutes -= 60;
+    }
+
+    const record = {
+
+        employeeId:
+            localStorage.getItem("employeeId"),
+
+        date:
+            start.toLocaleDateString(),
+
+        in:
+            start.toLocaleTimeString(),
+
+        out:
+            end.toLocaleTimeString(),
+
+        breakMinutes:
+            breakMinutes,
+
+        workMinutes:
+            workMinutes
+    };
+
+    const records =
+        JSON.parse(
+            localStorage.getItem("records")
+        ) || [];
+
+    records.push(record);
+
+    localStorage.setItem(
+        "records",
+        JSON.stringify(records)
+    );
+
+    localStorage.removeItem("startTime");
+
+    clearInterval(timerInterval);
+
+    document.getElementById("status").textContent =
+        "退勤済み";
+
+    document.getElementById("timer").textContent =
+        "経過時間: 0時間0分0秒";
+
+    loadHistory();
+}
+
+function deleteRecord(index){
+
+    if(!confirm("この履歴を削除しますか？")){
+        return;
+    }
+
+    let records =
+        JSON.parse(
+            localStorage.getItem("records")
+        ) || [];
+
+    records.splice(index,1);
+
+    localStorage.setItem(
+        "records",
+        JSON.stringify(records)
+    );
+
+    loadHistory();
+}
+
+function clearHistory(){
+
+    if(!confirm("履歴をすべて削除しますか？")){
+        return;
+    }
+
+    localStorage.removeItem("records");
+    localStorage.removeItem("startTime");
+
+    clearInterval(timerInterval);
+
+    document.getElementById("history").innerHTML =
+        "";
+
+    document.getElementById("status").textContent =
+        "未出勤";
+
+    document.getElementById("timer").textContent =
+        "経過時間: 0時間0分0秒";
+
+    document.getElementById("totalHours").textContent =
+        "総勤務時間: 0時間0分";
+
+    alert("履歴を削除しました");
+}
+
+function loadHistory(){
+
+    const records =
+        JSON.parse(
+            localStorage.getItem("records")
+        ) || [];
+
+    const tbody =
+        document.getElementById("history");
+
+    tbody.innerHTML = "";
+
+    let totalMinutes = 0;
+
+    records.forEach((r,index) => {
+
+        totalMinutes += r.workMinutes;
+
+        const tr =
+            document.createElement("tr");
+
+        tr.innerHTML = `
+            <td>${r.employeeId}</td>
+            <td>${r.date}</td>
+            <td>${r.in}</td>
+            <td>${r.out}</td>
+            <td>${r.breakMinutes}分</td>
+            <td>${Math.floor(r.workMinutes / 60)}時間 ${r.workMinutes % 60}分</td>
+            <td>
+                <button onclick="deleteRecord(${index})">
+                    削除
+                </button>
+            </td>
+        `;
+
+        tbody.appendChild(tr);
+    });
+
+    const totalHour =
+        Math.floor(totalMinutes / 60);
+
+    const totalMinute =
+        totalMinutes % 60;
+
+    document.getElementById("totalHours").textContent =
+        `総勤務時間: ${totalHour}時間${totalMinute}分`;
+}
+
+loadId();
+
+loadHistory();
+
+if(localStorage.getItem("startTime")){
+
+    document.getElementById("status").textContent =
+        "出勤中";
+
+    startTimer();
+}
+</script>
+
+</body>
+</html>
